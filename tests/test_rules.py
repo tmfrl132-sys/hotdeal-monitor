@@ -196,7 +196,8 @@ def test_ssalmuk_fresh_ssalmeok_is_instant_with_fire():
 
 
 def test_ssalmuk_old_ended_excluded_or_not_ssalmeok():
-    assert judge_ssalmuk(ss(hours_ago=49), EXCLUDE, NOW).action == "drop"
+    # 시작한 지 48시간이 지난 진행 중 쌀먹 이벤트는 알림 없이 목록에 남는다
+    assert judge_ssalmuk(ss(hours_ago=49), EXCLUDE, NOW) == Verdict("queue", "알뜰폰", label="알뜰폰·진행중")
     assert judge_ssalmuk(ss(ended=True), EXCLUDE, NOW).action == "drop"
     assert judge_ssalmuk(ss(title="[유모바일] 타임딜 마감 임박 [쌀먹]"), EXCLUDE, NOW).action == "drop"
     assert judge_ssalmuk(ss(title="[유모바일] 타임딜"), EXCLUDE, NOW) == Verdict("wait", "알뜰폰")

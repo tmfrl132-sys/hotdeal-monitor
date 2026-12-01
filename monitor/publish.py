@@ -64,11 +64,16 @@ def build_items(posts_by_source: dict[Source, list[Post]], s: Settings, now: dat
                 "fire": v.fire,
                 "label": v.label,
                 "picked_at": None,  # merge가 처음 골라진 시각을 채운다
+                # 끝날 때까지 나이와 상관없이 보관 (쌀먹 라이프의 진행 중 쌀먹 이벤트)
+                "sticky": source.kind == "ssalmuk" and v.action in ("instant", "queue"),
             })
     return items
 
 
-def merge(prev: list, current: list[dict], now: datetime) -> list[dict]:
+def merge(prev: list, current: list[dict], now: datetime,
+          failed: set[str] = frozenset()) -> list[dict]:
+    """failed: 이번에 수집에 실패한 소스 이름. 그 소스의 sticky 글은 다음 성공까지 그대로 둔다."""
+    current_ids = {i["id"] for i in current}
     by_id: dict[str, dict] = {}
     for item in prev:
         if isinstance(item, dict) and all(k in item for k in REQUIRED):
@@ -89,6 +94,9 @@ def merge(prev: list, current: list[dict], now: datetime) -> list[dict]:
         try:
             age = now - _parse_iso(item["posted_at"])
         except ValueError:
+            continue
+        if item.get("sticky") and (item["id"] in current_ids or item["source"] in failed):
+            kept.append(item)  # 사이트에 아직 진행 중으로 올라와 있다
             continue
         limit = KEEP_PICKED_HOURS if item.get("pick") else KEEP_HOURS
         if age <= timedelta(hours=limit):
@@ -174,7 +182,8 @@ async def run(out: Path, prev_url: str | None, skip: set[str] = frozenset()) -> 
         prev = await load_prev(client, prev_url)
         posts_by_source, statuses = await collect(s, client, skip)
     now = datetime.now(timezone.utc)
-    items = apply_noise(merge(prev, build_items(posts_by_source, s, now), now), s)
+    failed = {x["name"] for x in statuses if not x["ok"]}
+    items = apply_noise(merge(prev, build_items(posts_by_source, s, now), now, failed), s)
     doc = render(items, statuses, now, rules_of(s, set(skip)))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
