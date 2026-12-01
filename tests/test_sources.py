@@ -123,3 +123,9 @@ def test_ssalmuk_expired_and_verdict():
     # 만료 표시는 통신사 이름에서 뺀다. 만료된 이벤트에는 사이트의 쌀먹 판정이 없다
     assert expired.ended and expired.title.startswith("[헬로모바일] [역대급 타임딜]")
     assert not expired.title.endswith("[쌀먹]")
+
+
+def test_ssalmuk_missing_verdict_class_is_parse_error():
+    html = read("ssalmuk_home.html").replace("verdict-ssalmeok", "verdict-good")
+    with pytest.raises(ParseError, match="쌀먹 판정 표시"):
+        parse(src("ssalmuk", "ssalmuk:events"), html, SSALMUK_SAVED)

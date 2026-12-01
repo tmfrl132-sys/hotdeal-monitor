@@ -13,6 +13,7 @@ FIRE_KEYWORD = "쌀먹"
 LATE_MULTIPLIER = 2  # window_min이 지난 글은 기준의 2배가 필요하다
 SSALMUK_CATEGORY = "알뜰폰"
 SSALMUK_FRESH_HOURS = 48  # 쌀먹 라이프: 시작일(KST 0시)부터 이 시간 안의 이벤트만 즉시알림
+SSALMUK_ONGOING_LABEL = "알뜰폰·진행중"
 
 _DISCOUNT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 _SMALL_WON = re.compile(r"(?<![\d,.])(\d{1,3})\s*원")
@@ -123,5 +124,6 @@ def judge_ssalmuk(post: Post, exclude: Keywords, now: datetime) -> Verdict:
     if not is_ssalmeok(post.title):
         return Verdict("wait", SSALMUK_CATEGORY)
     if now - post.posted_at > timedelta(hours=SSALMUK_FRESH_HOURS):
-        return Verdict("drop", SSALMUK_CATEGORY)
+        # 시작한 지 오래된 진행 중 이벤트: 알림 없이 끝날 때까지 목록에 둔다
+        return Verdict("queue", SSALMUK_CATEGORY, label=SSALMUK_ONGOING_LABEL)
     return Verdict("instant", SSALMUK_CATEGORY, fire=True)

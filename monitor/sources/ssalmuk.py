@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 
 from monitor.models import Post
+from monitor.sources import ParseError
 
 BASE = "https://ssalmuk.life"
 KST = ZoneInfo("Asia/Seoul")
@@ -33,6 +34,10 @@ def is_ssalmeok(post_title: str) -> bool:
 
 
 def parse(source_name: str, text: str, now: datetime) -> list[Post]:
+    if SSALMEOK_CLASS not in text:
+        # 페이지 CSS에도 판정 클래스가 없으면 사이트가 표시 방식을 바꾼 것이다.
+        # 그대로 두면 모든 이벤트가 '쌀먹 아님'이 되어 알림이 조용히 끊긴다.
+        raise ParseError(f"{source_name}: 쌀먹 판정 표시({SSALMEOK_CLASS})를 찾지 못했습니다")
     soup = BeautifulSoup(text, "lxml")
     posts = []
     for art in soup.select("article.event"):

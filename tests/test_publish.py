@@ -26,7 +26,7 @@ def test_build_items_fields_and_pick():
         "id": "ppomppu:phone:1", "source": "ppomppu:phone", "source_label": "뽐뿌 휴대폰포럼",
         "category": "알뜰폰", "title": "○○모바일 쌀먹", "url": "https://x/1",
         "posted_at": "2026-11-17T02:59:00Z", "recommends": 0, "comments": 0, "ended": False,
-        "pick": "instant", "fire": True, "label": "", "picked_at": None,
+        "pick": "instant", "fire": True, "label": "", "picked_at": None, "sticky": False,
     }
     assert b["pick"] is None and b["fire"] is False
 
@@ -140,3 +140,32 @@ def test_build_items_ssalmuk_pick_and_no_noise():
     a, b = item_of(items, "umobile/1/2026-11-17"), item_of(items, "umobile/2/2026-11-17")
     assert (a["pick"], a["fire"], a["category"], a["source_label"]) == ("instant", True, "알뜰폰", "쌀먹 라이프")
     assert b["pick"] is None and b["noise"] is False
+
+
+def ss_item(pid, pick="queue", sticky=True, hours_ago=24 * 20):
+    return {"id": f"ssalmuk:events:{pid}", "source": "ssalmuk:events", "title": "t", "url": "u",
+            "posted_at": (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "pick": pick, "fire": False, "label": "알뜰폰·진행중", "sticky": sticky}
+
+
+def test_build_items_ssalmuk_ongoing_is_sticky_queue():
+    old = Post("ssalmuk:events", "umobile/3/2026-10-20", "[유모바일] 매월 4만원 (월 +12,000원·8개월) [쌀먹]",
+               "https://ssalmuk.life/events/umobile/3/2026-10-20", NOW - timedelta(days=20), None, None)
+    ended = Post("ssalmuk:events", "umobile/4/2026-10-20", "[유모바일] 끝난 이벤트 [쌀먹]",
+                 "https://ssalmuk.life/events/umobile/4/2026-10-20", NOW - timedelta(days=20), None, None, True)
+    items = build_items({SRC["ssalmuk:events"]: [old, ended]}, S, NOW)
+    a, b = item_of(items, "umobile/3/2026-10-20"), item_of(items, "umobile/4/2026-10-20")
+    assert (a["pick"], a["fire"], a["label"], a["sticky"]) == ("queue", False, "알뜰폰·진행중", True)
+    assert b["pick"] is None and b["sticky"] is False
+
+
+def test_merge_keeps_sticky_while_listed_or_source_failed():
+    prev = [ss_item("a"), ss_item("b")]
+    # a는 아직 사이트에 있고, b는 사이트에서 내려갔다
+    merged = merge(prev, [ss_item("a")], NOW)
+    assert [i["id"] for i in merged] == ["ssalmuk:events:a"]
+    # 수집에 실패한 회차에는 둘 다 그대로 둔다
+    merged = merge(prev, [], NOW, failed={"ssalmuk:events"})
+    assert {i["id"] for i in merged} == {"ssalmuk:events:a", "ssalmuk:events:b"}
+    # 이벤트가 끝나면(sticky 해제) 나이 기준으로 빠진다
+    assert merge(prev, [ss_item("a", pick=None, sticky=False)], NOW) == []
